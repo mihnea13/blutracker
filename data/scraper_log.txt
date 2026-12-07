@@ -1,4 +1,4 @@
-═══ BluTracker Scraper Run — 2026-11-30T18:05:29.092406Z ═══
+═══ BluTracker Scraper Run — 2026-12-07T18:11:49.039463Z ═══
 
 1. Login...
   ✓ Login reusit
@@ -59,7 +59,7 @@
 
 ✓ Salvat: /home/runner/work/blutracker/blutracker/data/collection.json
   139 filme  |  52 cu watch dates  |  2 cu features tags
-  Durata rulare: 75.7s
+  Durata rulare: 72.8s
 
 ── LISTA COMPLETA FILME (139) ──
   A Clockwork Orange  id=18400 [watched: 2026-02-08]
