@@ -196,28 +196,64 @@ def parse_letter_page(s: requests.Session, html: str, seen_ids: set, letter: str
 
 
 # ── GET COLLECTION (litera cu litera) ─────────────────────────
+COLLECTION_URL = "https://www.blu-ray.com/community/collection.php"
+LETTER_HREF_RX = re.compile(r'collection\.php\?[^"\'>]*\bletter=([^&"\'>]*)', re.IGNORECASE)
+# Valori de rezerva pentru titlurile care incep cu cifra/simbol
+# (ex. "2001: A Space Odyssey", "12 Angry Men"). blu-ray.com nu foloseste
+# neaparat "0" pentru grupul numeric, asa ca le incercam pe toate;
+# duplicatele sunt eliminate oricum dupa release_id.
+FALLBACK_NONALPHA = ["0", "1", "#", "num", "0-9", "other"]
+
+
+def discover_letters(html: str) -> list[str]:
+    """Extrage valorile parametrului letter= din linkurile paginii de colectie."""
+    from urllib.parse import unquote
+    found = []
+    for raw in LETTER_HREF_RX.findall(html):
+        v = unquote(raw.replace("&amp;", "&")).strip()
+        if v not in found:
+            found.append(v)
+    return found
+
+
 def get_owned_collection(s: requests.Session) -> tuple[list[dict], dict]:
     all_movies = []
     seen_ids   = set()
     log_detail = {"filtered_tv": [], "filtered_dup": [], "raw_links_seen": 0, "per_letter": {}}
 
-    for letter in list("ABCDEFGHIJKLMNOPQRSTUVWXYZ") + ["0"]:
-        url = (f"https://www.blu-ray.com/community/collection.php"
-               f"?u={PROFILE_ID}&action=hybrid&letter={letter}")
+    letters = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    discovered = []
+    try:
+        first = s.get(COLLECTION_URL, params={"u": PROFILE_ID, "action": "hybrid", "letter": "A"}, timeout=15)
+        discovered = discover_letters(first.text)
+    except Exception as e:
+        log(f"  (nu am putut descoperi literele: {e})")
+    log(f"  Litere gasite in pagina: {discovered or '(niciuna)'}")
+    for v in discovered + FALLBACK_NONALPHA:
+        if v and v.upper() not in letters and v not in letters:
+            letters.append(v)
+
+    # Ultima trecere: fara filtru de litera (prinde orice a scapat)
+    for letter in letters + [None]:
+        label = letter if letter is not None else "(fara filtru)"
+        params = {"u": PROFILE_ID, "action": "hybrid"}
+        if letter is not None:
+            params["letter"] = letter
         try:
-            resp = s.get(url, timeout=15)
+            resp = s.get(COLLECTION_URL, params=params, timeout=15)
             if resp.status_code != 200:
-                log(f"  {letter}: HTTP {resp.status_code}, skip")
-                log_detail["per_letter"][letter] = f"HTTP {resp.status_code}"
+                log(f"  {label}: HTTP {resp.status_code}, skip")
+                log_detail["per_letter"][label] = f"HTTP {resp.status_code}"
                 continue
-            batch = parse_letter_page(s, resp.text, seen_ids, letter, log_detail)
-            log_detail["per_letter"][letter] = len(batch)
-            if batch:
-                log(f"  {letter}: +{len(batch)} filme")
-                all_movies.extend(batch)
+            batch = parse_letter_page(s, resp.text, seen_ids, label, log_detail)
+            log_detail["per_letter"][label] = len(batch)
+            if batch or not label.isalpha() or len(label) > 1:
+                log(f"  {label}: +{len(batch)} filme"
+                    + (f"  ({', '.join(m['title'] for m in batch)})" if batch and not (label.isalpha() and len(label) == 1) else ""))
+            all_movies.extend(batch)
         except Exception as e:
-            log(f"  {letter}: eroare {e}")
-            log_detail["per_letter"][letter] = f"ERROR: {e}"
+            log(f"  {label}: eroare {e}")
+            log_detail["per_letter"][label] = f"ERROR: {e}"
         time.sleep(0.4)
 
     return all_movies, log_detail
