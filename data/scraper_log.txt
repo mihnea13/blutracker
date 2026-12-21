@@ -1,4 +1,4 @@
-═══ BluTracker Scraper Run — 2026-12-21T13:23:34.539068Z ═══
+═══ BluTracker Scraper Run — 2026-12-21T13:59:52.510950Z ═══
 
 1. Login...
   ✓ Login reusit
@@ -62,7 +62,7 @@
 
 ✓ Salvat: /home/runner/work/blutracker/blutracker/data/collection.json
   140 filme  |  52 cu watch dates  |  2 cu features tags
-  Durata rulare: 80.1s
+  Durata rulare: 73.2s
 
 ── LISTA COMPLETA FILME (140) ──
   2001: A Space Odyssey  id=18401
